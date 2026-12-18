@@ -8,6 +8,7 @@
   --color-cyber-cyan: #00ffff;
   --color-cyber-yellow: #ffff00;
   --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --font-display: "Outfit", "JetBrains Mono", sans-serif;
 }
 
 @layer base {
@@ -94,5 +95,29 @@
 
 .cyber-nav-link:hover {
   @apply neon-glow-green;
+}
+
+.cyber-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.cyber-scrollbar::-webkit-scrollbar-track {
+  background: rgba(5, 5, 5, 0.6);
+}
+
+.cyber-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 255, 0.25);
+  border-radius: 3px;
+}
+
+.cyber-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 255, 65, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glitch-text:hover {
+    animation: none;
+  }
 }
 

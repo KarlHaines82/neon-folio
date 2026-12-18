@@ -225,6 +225,66 @@ async function startServer() {
     res.json(experience);
   });
 
+  // Downloadable Resume PDF
+  app.get('/resume.pdf', (req, res) => {
+    const skills = db.prepare('SELECT * FROM skills').all() as Array<{ name: string; level: number; category: string }>;
+    const experience = db.prepare('SELECT * FROM experience').all() as Array<{ company: string; position: string; duration: string; description: string }>;
+
+    const sanitize = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+    const lines: string[] = [
+      'NEON DEV - SENIOR SYSTEMS ARCHITECT',
+      'Email: kmhnashville@gmail.com | Web: github.com/neon_dev | Location: Neo-Tokyo, Sector 7',
+      '-------------------------------------------------------------------------------',
+      'PROFILE',
+      'Senior Systems Architect & Full-Stack Engineer specializing in high-performance',
+      'distributed backends, security hardening, and modern interactive web interfaces.',
+      '',
+      'EXPERIENCE',
+      ...experience.flatMap((exp) => [
+        `${exp.position} @ ${exp.company} (${exp.duration})`,
+        `  ${exp.description}`,
+      ]),
+      '',
+      'TECHNICAL SKILLS',
+      ...skills.map((sk) => `- ${sk.name} (${sk.category}): ${sk.level}%`),
+    ];
+
+    let textOps = 'BT\n/F1 11 Tf\n50 750 Td\n16 TL\n';
+    lines.forEach((line, i) => {
+      if (i === 0) {
+        textOps += `/F1 16 Tf (${sanitize(line)}) Tj T*\n/F1 10 Tf\n`;
+      } else {
+        textOps += `(${sanitize(line)}) Tj T*\n`;
+      }
+    });
+    textOps += 'ET';
+
+    const objs = [
+      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n',
+      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n',
+      '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n',
+      `4 0 obj << /Length ${Buffer.byteLength(textOps, 'utf8')} >> stream\n${textOps}\nendstream\nendobj\n`,
+      '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n',
+    ];
+
+    let pdf = '%PDF-1.4\n';
+    const offsets: number[] = [0];
+    objs.forEach((o) => {
+      offsets.push(Buffer.byteLength(pdf, 'utf8'));
+      pdf += o;
+    });
+    const xrefStart = Buffer.byteLength(pdf, 'utf8');
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objs.length; i++) {
+      pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="Neon_Dev_Resume.pdf"');
+    res.send(Buffer.from(pdf, 'utf8'));
+  });
+
   // Vite Middleware
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
